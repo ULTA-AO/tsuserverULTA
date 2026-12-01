@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
 import time
+import socket
 import asyncio
 import re
 import unicodedata
@@ -117,6 +118,7 @@ class AOProtocol(asyncio.Protocol):
         """
         buf = data
         ipid = self.client.ipid
+        self.client.last_packet = time.time()
 
         if buf is None:
             buf = b''
@@ -161,6 +163,7 @@ class AOProtocol(asyncio.Protocol):
             self.client.send_command('BD', 'Maximum clients reached.\nDisconnect one of your clients to continue.')
             self.client.disconnect()
             return
+        self._enable_tcp_keepalive(transport)
         # Client needs to send CHECK#% within the timeout - otherwise,
         # it will be automatically dropped.
         self.ping_timeout = asyncio.get_event_loop().call_later(
@@ -170,12 +173,35 @@ class AOProtocol(asyncio.Protocol):
                                             34)     # just fantacrypt things)
         
 
+    @staticmethod
+    def _enable_tcp_keepalive(transport):
+        """Have the OS probe silent connections so dead ones are closed in about a minute."""
+        sock = transport.get_extra_info('socket')
+        if sock is None:
+            return
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            idle = getattr(socket, 'TCP_KEEPIDLE', getattr(socket, 'TCP_KEEPALIVE', None))
+            if idle is not None:
+                sock.setsockopt(socket.IPPROTO_TCP, idle, 30)
+            if hasattr(socket, 'TCP_KEEPINTVL'):
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
+            if hasattr(socket, 'TCP_KEEPCNT'):
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
+        except OSError:
+            pass
+
     def connection_lost(self, exc):
         """User disconnected
 
         :param exc: reason
 
         """
+        if self.client is not None and getattr(self.client, 'evicted', False):
+            # Already removed when a newer connection of the same player took over
+            if self.ping_timeout is not None:
+                self.ping_timeout.cancel()
+            return
         if self.client is not None:
             logger.debug(f'{self.client.ipid} disconnected.')
             self.server.remove_client(self.client)
@@ -255,6 +281,7 @@ class AOProtocol(asyncio.Protocol):
             
         else:
             self.client.is_checked = True
+            self.client.evict_ghosts()
 
         database.log_connect(self.client, failed=False)
         self.client.send_command('ID', self.client.id, self.server.software,

@@ -327,6 +327,29 @@ class ClientManager:
             """Disconnect the client gracefully."""
             self.transport.close()
 
+        def evict_ghosts(self, char_id=None):
+            """Drop earlier connections of the same player that have gone quiet.
+
+            A connection that died without closing keeps its slot and character
+            until it times out. Same IPID and HDID, and no packets for a while.
+            With char_id only the holder of that character is dropped.
+            """
+            now = time.time()
+            for other in list(self.server.client_manager.clients):
+                if other is self or not self.hdid:
+                    continue
+                if other.ipid != self.ipid or other.hdid != self.hdid:
+                    continue
+                quiet = now - getattr(other, 'last_packet', now)
+                if char_id is None:
+                    if quiet < 60:
+                        continue
+                elif other.char_id != char_id or quiet < 5:
+                    continue
+                other.evicted = True
+                self.server.remove_client(other)
+                other.transport.abort()
+
         def change_character(
             self, char_id: str, 
             force: bool = False, 
@@ -345,6 +368,7 @@ class ClientManager:
                 if not char_id in self.charcurse:
                     raise ClientError('Character not available.')
                 force = True
+            self.evict_ghosts(char_id)
             if not self.area.is_char_available(char_id):
                 if force:
                     for client in self.area.clients:
