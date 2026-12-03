@@ -117,6 +117,8 @@ class EvidenceList:
 
         """
         if not self.login(client):
+            who = 'a moderator' if client.area.evidence_mod == 'Mods' else 'the CM or a moderator'
+            client.send_ooc(f'Only {who} can add evidence here.')
             return
 
         if client.area.evidence_mod == 'HiddenCM':

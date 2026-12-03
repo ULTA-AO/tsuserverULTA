@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 
+import codecs
 import time
 import socket
 import asyncio
@@ -81,6 +82,8 @@ class AOProtocol(asyncio.Protocol):
         self.server = server
         self.client = None
         self.buffer = ''
+        # Keeps a character that is split between two reads until the rest arrives
+        self.decoder = codecs.getincrementaldecoder('utf-8')('ignore')
         self.ping_timeout = None
 
     def dezalgo(self, input):
@@ -125,7 +128,7 @@ class AOProtocol(asyncio.Protocol):
 
         if not isinstance(buf, str):
             # try to decode as utf-8, ignore any erroneous characters
-            self.buffer += buf.decode('utf-8', 'ignore')
+            self.buffer += self.decoder.decode(buf)
         else:
             self.buffer = buf
 
