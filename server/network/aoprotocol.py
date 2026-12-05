@@ -64,7 +64,7 @@ class AOProtocol(asyncio.Protocol):
     # Optional last part is a scene token (see net_cmd_ms): [bw][oi]h? = black/white fade (h = hold),
     # t<2-20> = narrator overlay
     testimony_cmd_re = re.compile(r'^(//.*|/end|\+.*|<and>.*|>{1,2}\d*|<{1,2}|={1,2})$', re.DOTALL)
-    ulta_narration_re =re.compile(r'^([A-Za-z0-9_]{1,32});([01]);([^;#%&$<>|\\\r\n]{1,24})(;(?:[bw][oi]h?|t(?:[2-9]|1[0-9]|20)))?$')
+    ulta_narration_re =re.compile(r'^([A-Za-z0-9_]{1,32});([01]);([^;#%&$<>|\\\r\n]{1,24})(;(?:[bw][oi]h?|t(?:[1-9]|1[0-9]|20)))?$')
 
     # Character fade of the speaker's sprite: o = fade out after the line, i = fade in at the start
     ulta_charfx_re = re.compile(r'^[oiO]$')
