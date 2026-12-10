@@ -254,8 +254,8 @@ class TsuServerCC:
 
     @property
     def player_count(self):
-        """Get the number of non-spectating clients."""
-        cnt = len(self.client_manager.clients)
+        """Get the number of clients that have joined the game."""
+        cnt = sum(1 for c in self.client_manager.clients if c.joined)
         return cnt
 
     def load_config(self):

@@ -72,6 +72,11 @@ class ClientManager:
             self.ulta_director_sent = None
             # True while a join request is held back until the client identifies as ULTA
             self.pending_askchaa = False
+            # Set once the client has loaded into the game. Title screen
+            # connections are not counted or listed
+            self.joined = False
+            # Set when the client is let in and starts loading
+            self.joining = False
             self.pos = ''
             self.evi_list = []
             self.charcurse = []
@@ -300,6 +305,16 @@ class ClientManager:
             motd = self.server.config['motd']
             self.send_ooc(f'=== MOTD ===\r\n{motd}\r\n=============')
             
+
+        def take_player_slot(self):
+            """Let the client into the game unless the server is full."""
+            if not self.joined and not self.joining:
+                players = sum(1 for c in self.server.client_manager.clients
+                              if c.joined or c.joining)
+                if players >= self.server.config['playerlimit']:
+                    return False
+                self.joining = True
+            return True
 
         def send_player_count(self):
             """
@@ -783,7 +798,7 @@ class ClientManager:
                     area.Locked.SPECTATABLE: '[SPECTATABLE]',
                     area.Locked.LOCKED: '[LOCKED]'
                 }
-                msg += f'\r\nArea {area.abbreviation}: {area.name} (users: {len(area.clients)}) [{area.status}][{owner}]{lock[area.is_locked]}'
+                msg += f'\r\nArea {area.abbreviation}: {area.name} (users: {len(area.joined_clients())}) [{area.status}][{owner}]{lock[area.is_locked]}'
                 if self.area == area:
                     msg += ' [*]'
             self.send_ooc(msg)
@@ -817,19 +832,19 @@ class ClientManager:
                 info += 'This area\'s playercount is hidden.'
             else:
                 index = 0
-                for client in area.clients:
+                for client in area.joined_clients():
                     if not client.ghost and not client.hidden:
                         index += 1
                 if area.is_hub and len(area.subareas) > 0:
                     if not selfarea.is_hub and not selfarea.sub:
                         for sub in area.subareas:
                             if len(sub.clients) > 0:
-                                for client in sub.clients:
+                                for client in sub.joined_clients():
                                     if not client.ghost and not client.hidden:
                                         index += 1
                 info += f'[{area.abbreviation}]: [{index} Users][{area.status}]{lock[area.is_locked]}'
                 sorted_clients = [] 
-                for client in area.clients:
+                for client in area.joined_clients():
                     if self.is_mod:
                         sorted_clients.append(client)
                     elif self in area.owners and not client.ghost and client.hidden:
@@ -845,7 +860,7 @@ class ClientManager:
                 if area.is_hub and not selfarea.is_hub and not selfarea.sub or hubs:
                     if len(area.subareas) > 0:
                         for sub in area.subareas:
-                            for client in sub.clients:
+                            for client in sub.joined_clients():
                                 if self.is_mod:
                                     sorted_clients.append(client)
                                 elif self in area.owners and not client.ghost and client.hidden:
@@ -933,7 +948,7 @@ class ClientManager:
                 cnt = 0
                 info = '\n== Area List =='
                 for a in self.server.area_manager.areas:
-                    for client in a.clients:
+                    for client in a.joined_clients():
                         if self.is_mod:
                             cnt += 1
                         elif self in a.owners and not client.ghost:
@@ -945,7 +960,7 @@ class ClientManager:
                     if a.is_hub and len(a.subareas) > 0:
                         for sub in a.subareas:
                             if len(sub.clients) > 0:
-                                for client in sub.clients:
+                                for client in sub.joined_clients():
                                     if self.is_mod:
                                         cnt += 1
                                     elif self in sub.owners and not client.ghost:
@@ -971,7 +986,7 @@ class ClientManager:
             if not all and not multiclients:
                 try:
                     area_client_cnt = 0
-                    for client in area.clients:
+                    for client in area.joined_clients():
                         if self.is_mod:
                             area_client_cnt += 1
                         elif self in area.owners and not client.ghost:
@@ -1042,6 +1057,15 @@ class ClientManager:
             self.ulta_update_director()
             self.send_command('LE', *self.area.get_evidence_list(self))
             self.send_command('MM', 1)
+
+            if not self.joined:
+                self.joined = True
+                for area in self.server.area_manager.areas:
+                    if area.is_hub:
+                        area.sub_arup_players()
+                        for linked in area.subareas:
+                            if linked.is_restricted and len(linked.clients) > 0:
+                                linked.conn_arup_players()
 
             self.server.area_manager.send_arup_players()
             self.server.area_manager.send_arup_status()
@@ -1265,8 +1289,12 @@ class ClientManager:
         self.server = server
         self.lastjoin = datetime.now()
         self.previd = -1
-        self.available_ids = [i for i in range(self.server.config['playerlimit'])]
-        self.all_ids = [i for i in range(self.server.config['playerlimit'])]
+        # Title screen connections get spare slots on top of the player
+        # limit, which is applied when joining
+        slots = (self.server.config['playerlimit']
+                 + self.server.config.get('title_screen_slots', 100))
+        self.available_ids = [i for i in range(slots)]
+        self.all_ids = [i for i in range(slots)]
 
     def new_client_preauth(self, client):
         maxclients = self.server.config['multiclient_limit']

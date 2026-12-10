@@ -159,6 +159,10 @@ class AreaManager:
             SPECTATABLE = 2,
             LOCKED = 3
 
+        def joined_clients(self):
+            """Clients in the area that have loaded into the game."""
+            return [c for c in self.clients if c.joined]
+
         def new_client(self, client):
             """Add a client to the area."""
             self.clients.add(client)
@@ -874,21 +878,21 @@ class AreaManager:
         def conn_arup_players(self):
             players_list = [0]
             lobby = self.server.area_manager.default_area()
-            players_list.append(len(lobby.clients))
+            players_list.append(len(lobby.joined_clients()))
             if self.hub.hidden:
                 players_list.append(-1)
             else:
-                players_list.append(len(self.hub.clients))
+                players_list.append(len(self.hub.joined_clients()))
             if self.hidden:
                 players_list.append(-1)
             else:
-                players_list.append(len(self.clients))
+                players_list.append(len(self.joined_clients()))
             for link in self.connections:
                 if link != lobby and link != self.hub:
                     if link.hidden:
                         players_list.append(-1)
                     else:
-                        players_list.append(len(link.clients))
+                        players_list.append(len(link.joined_clients()))
             self.server.send_conn_arup(players_list, self)    
 
         def conn_arup_status(self):
@@ -943,14 +947,14 @@ class AreaManager:
             """Broadcast ARUP packet containing player counts."""
             players_list = [0]
             lobby = self.server.area_manager.default_area()
-            players_list.append(len(lobby.clients))
-            players_list.append(len(self.clients))
+            players_list.append(len(lobby.joined_clients()))
+            players_list.append(len(self.joined_clients()))
             for area in self.subareas:
                 if area.hidden == True:
                     players_list.append(-1)
                 else:
                     index = 0
-                    for c in area.clients:
+                    for c in area.joined_clients():
                         if not c.ghost and not c.hidden:
                             index += 1
                     players_list.append(index)
@@ -1167,12 +1171,12 @@ class AreaManager:
                 players_list.append(-1)
             else:
                 index = 0
-                for client in area.clients:
+                for client in area.joined_clients():
                     if not client.ghost and not client.hidden:
                         index += 1
                 if area.is_hub:
                     for sub in area.subareas:
-                        for client in sub.clients:
+                        for client in sub.joined_clients():
                             if not client.ghost and not client.hidden:
                                 index += 1
                 players_list.append(index)

@@ -806,14 +806,14 @@ def ooc_cmd_mods(client, arg):
         for area in client.server.area_manager.areas:
             modshere = area.get_mods()
             if len(modshere) > 0:
-                add += f'\n=== {area.name} ===\n[{area.abbreviation}]: [{len(area.clients)} Users][{area.status}]'
+                add += f'\n=== {area.name} ===\n[{area.abbreviation}]: [{len(area.joined_clients())} Users][{area.status}]'
                 for mod in modshere:
                     mods.add(mod)
                     add += f'\n[{mod.id}] {mod.char_name} ({mod.ipid}): {mod.name}'
             if area.is_hub and len(area.subareas) > 0:
                 for sub in area.subareas:
                     if len(modshere) == 0 and len(sub.get_mods()) > 0:
-                        add += f'\n=== {sub.name} ===\n[{sub.abbreviation}]: [{len(sub.clients)} Users][{sub.status}]'
+                        add += f'\n=== {sub.name} ===\n[{sub.abbreviation}]: [{len(sub.joined_clients())} Users][{sub.status}]'
                     for mod in sub.get_mods():
                         mods.add(mod)
                         add += f'\n[{mod.id}] {mod.char_name} ({mod.ipid}): {mod.name}'

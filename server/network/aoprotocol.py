@@ -171,10 +171,19 @@ class AOProtocol(asyncio.Protocol):
         # it will be automatically dropped.
         self.ping_timeout = asyncio.get_event_loop().call_later(
             self.server.config['timeout'], self.client.disconnect)
+        asyncio.get_event_loop().call_later(AOProtocol.HANDSHAKE_TIMEOUT,
+                                            self._drop_without_handshake, self.client)
         asyncio.get_event_loop().call_later(0.25, self.client.send_command,
                                             'decryptor',
                                             34)     # just fantacrypt things)
         
+
+    # Seconds a new connection has to send HI
+    HANDSHAKE_TIMEOUT = 10
+
+    def _drop_without_handshake(self, client):
+        if not client.hdid and not client.transport.is_closing():
+            client.disconnect()
 
     @staticmethod
     def _enable_tcp_keepalive(transport):
@@ -516,6 +525,10 @@ class AOProtocol(asyncio.Protocol):
         # timer shows it the notice
         if self.server.config.get('ulta_required', False) and self.client.ulta_version == 0:
             self.client.pending_askchaa = True
+            return
+        if not self.client.take_player_slot():
+            self.client.send_command('BD', 'This server is full. Try again in a little while.')
+            self.client.disconnect()
             return
         char_cnt = len(self.server.char_list)
         evi_cnt = 0
