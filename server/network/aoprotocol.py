@@ -1107,10 +1107,14 @@ class AOProtocol(asyncio.Protocol):
                             statement = statements
                     # Sign first so clients wait for it before the line
                     if self.client.can_wtce:
-                        self.client.area.send_command('RT', 'testimony2')
+                        self.client.area.send_command('RT', 'testimony2', '0',
+                                                          str(self.client.char_id), 'line')
                     self.client.area.send_command('MS', *statement.args)
                     self.client.area.statement = 0
             elif msg.startswith('//'):
+                if self.client in self.client.area.owners and self.client.area.is_recording:
+                    self.client.send_ooc('A testimony is already being recorded, use /end first.')
+                    return
                 if self.client in self.client.area.owners and not self.client.area.is_recording:
                     self.client.area.is_recording = True
                     self.client.area.recorded_messages.clear()
@@ -1122,11 +1126,20 @@ class AOProtocol(asyncio.Protocol):
                     self.client.area.recorded_messages.append(statement)
                     self.client.send_ooc('Recording testimony!')
                     if self.client.can_wtce:
-                        self.client.area.send_command('RT', 'testimony1')
+                        self.client.area.send_command('RT', 'testimony1', '0',
+                                                          str(self.client.char_id), 'line')
             if msg == '/end':
                 if self.client in self.client.area.owners and self.client.area.is_recording:
                     self.client.area.is_recording = False
                     self.client.area.statement += 1
+                    # The command becomes a closing line, shown after the end transition
+                    send_args[4] = '~~|-- End of Testimony --|'
+                    send_args[14] = 0
+                    self._ulta_flag_title(send_args)
+                    owner_args[4] = f'~~[{self.client.area.abbreviation}] |-- End of Testimony --|'
+                    if self.client.can_wtce:
+                        self.client.area.send_command('RT', 'testimony1', '1',
+                                                      str(self.client.char_id))
                     statement = Statement(send_args)
                     statement.id = self.client.area.statement
                     self.client.area.statement = 0
@@ -1574,10 +1587,10 @@ class AOProtocol(asyncio.Protocol):
                 'You used witness testimony/cross examination signs too many times. Please try again after {} seconds.'
                 .format(int(self.client.wtce_mute())))
             return
-        if len(args) == 1:
-            self.client.area.send_command('RT', args[0])
-        elif len(args) == 2:
-            self.client.area.send_command('RT', args[0], args[1])
+        # The sender's character goes along so clients can show the sign over them
+        variant = args[1] if len(args) == 2 else '0'
+        self.client.area.send_command('RT', args[0], variant,
+                                      str(self.client.char_id))
         self.client.area.add_to_judgelog(self.client, f'used {sign}')
         database.log_room('wtce', self.client, self.client.area, message=sign)
 

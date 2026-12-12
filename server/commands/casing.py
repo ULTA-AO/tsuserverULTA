@@ -48,10 +48,12 @@ def ooc_cmd_testimony(client, arg):
 	statements.sort(key=lambda x: x.id, reverse=False)
 
 	for statement in statements:
-		if statement.id == 0:
-			testimony += f'\n{statement.args[4]}'
-		elif statement.id == endOfTestimony:
-			testimony += f'\n{statement.args[4]}'
+		if statement.id == 0 or statement.id == endOfTestimony:
+			# Title and closing line without their centering and color symbols
+			line = statement.args[4].strip()
+			if line.startswith('~~'):
+				line = line[2:]
+			testimony += '\n-- ' + line.strip('|`~- ') + ' --'
 		else:
 			testimony += f'\n{statement.id}: {statement.args[4]}'
 	client.send_ooc(testimony)
