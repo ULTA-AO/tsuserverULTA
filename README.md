@@ -15,6 +15,9 @@ It only accepts the ULTA client (when `ulta_required` is on), and everything fro
 * Flashback looks in sepia or black and white.
 * The server remembers the scene, so someone who joins mid-scene sees what everyone else sees.
 * Version checks: clients report their version when they connect, and the server can ask them to update.
+* Testimony and cross examination signs show over whoever used them.
+* `/end` plays a fade and closes the testimony with an "End of Testimony" line.
+* Areas can start with their own music, or already locked (`music` and `locked: true` in `areas.yaml`).
 
 ### ULTA settings
 
@@ -31,6 +34,9 @@ All of these are in `config_sample/config.yaml`.
 * `ulta_char_fade`: allow character fades.
 * `ulta_scene_tools`: where scene tools work (`off`, `rooms`, `hubs` or `everywhere`).
 * `ulta_cm_only`: only CMs and mods can use narrator mode, scene fades and flashbacks. On by default.
+* `compendium_url`: the link shown by `/compendium`.
+* `freeplay_music_no_cooldown`: no music change cooldown in freeplay areas. Off by default.
+* `play_allow_wav`: let `/play` accept `.wav` links. Off by default.
 
 ### Credits
 
@@ -42,6 +48,9 @@ These commands behave differently here. Anything not listed works as in tsuserve
 
 * `/help`, `/about`, `/helpfiles`: show ULTA information and links.
 * `/narrator`: This was actually removed! Narration is done with the Nr button in the ULTA AO client.
+* `/compendium`: new, shows the ULTA compendium link.
+* `//`: if a testimony is already being recorded, you're told to use `/end` first.
+* `/testimony`: the title and closing line are shown between dashes.
 * `/timer`: short forms for timer 1. `/timer 50s`, `/timer 1.25m` or `/timer 800m` sets timer 1 and starts it. `/timer +30s` and `/timer -1m` adjust it, and `/timer start`, `pause` and `hide` control it. The explicit `/timer <id> ...` forms still work. A time needs a unit (`s`, `m`, `h`) or the form `1:30`. `+30s` now adds to the time (before, it replaced it).
 * `/clearscene`: A CM or mod ends a blackout, whiteout, flashback or faded-out characters in the area for everyone.
 * `/ulta`: Shows the ULTA protocol version the server needs, your client's version, and where to download or update.
