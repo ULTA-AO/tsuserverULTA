@@ -1106,9 +1106,10 @@ class AOProtocol(asyncio.Protocol):
                         if statements.id == 0:
                             statement = statements
                     # Sign first so clients wait for it before the line
+                    # The sign goes with the character of the replayed line
                     if self.client.can_wtce:
                         self.client.area.send_command('RT', 'testimony2', '0',
-                                                          str(self.client.char_id), 'line')
+                                                          str(statement.args[8]), 'line')
                     self.client.area.send_command('MS', *statement.args)
                     self.client.area.statement = 0
             elif msg.startswith('//'):
@@ -1132,14 +1133,26 @@ class AOProtocol(asyncio.Protocol):
                 if self.client in self.client.area.owners and self.client.area.is_recording:
                     self.client.area.is_recording = False
                     self.client.area.statement += 1
-                    # The command becomes a closing line, shown after the end transition
+                    # The command becomes a closing line, shown after the end transition.
+                    # The witness says it, the way they last stood in the testimony
+                    recorded = self.client.area.recorded_messages
+                    witness = recorded[0].args[8]
+                    last = next(s for s in reversed(recorded) if s.args[8] == witness)
+                    send_args = list(last.args)
+                    send_args[1] = '-'
+                    for i in (7, 9, 10, 11, 13, 22, 23, 24, 28):
+                        send_args[i] = 0
+                    send_args[6] = '1'
+                    send_args[25] = send_args[26] = send_args[27] = send_args[29] = ''
+                    send_args[-1] = charfx = '-'
+                    is_fx = False
                     send_args[4] = '~~|-- End of Testimony --|'
                     send_args[14] = 0
                     self._ulta_flag_title(send_args)
                     owner_args[4] = f'~~[{self.client.area.abbreviation}] |-- End of Testimony --|'
                     if self.client.can_wtce:
                         self.client.area.send_command('RT', 'testimony1', '1',
-                                                      str(self.client.char_id))
+                                                      str(witness))
                     statement = Statement(send_args)
                     statement.id = self.client.area.statement
                     self.client.area.statement = 0
@@ -1287,14 +1300,14 @@ class AOProtocol(asyncio.Protocol):
 
             if not msg == '///' or not self.client in self.client.area.owners or len(self.client.area.recorded_messages) == 0:
                 if not playback:
-                    if not self.client.visible:
+                    if not self.client.visible and send_args[8] == self.client.char_id:
                         if  '/' in send_args[2]:
                             send_args[3] = '../../../background/AADetentionCenter/defensedesk'
                         else:
                             send_args[3] = '../../background/AADetentionCenter/defensedesk'
 
                     self.client.area.ulta_scene_note_message(
-                        self.client.char_id,
+                        send_args[8],
                         (tool_token if is_fx else ''),
                         charfx)
                     self.client.area.send_command('MS', *send_args)
