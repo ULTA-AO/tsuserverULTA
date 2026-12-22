@@ -243,9 +243,23 @@ class TsuServerCC:
         :param client: client object
 
         """
-        client.area.remove_client(client)
+        area = client.area
+        area.remove_client(client)
         self.client_manager.remove_client(client)
         self.ulta_refresh_directors()
+        if client.joined:
+            self.update_player_counts(area)
+
+    def update_player_counts(self, area):
+        """Tell everyone the new player counts after someone left an area."""
+        if area.sub:
+            area.hub.sub_arup_players()
+            self.area_manager.send_arup_players()
+        elif area.is_hub:
+            area.sub_arup_players()
+            self.area_manager.send_arup_players()
+        else:
+            self.area_manager.send_arup_players()
 
     def ulta_refresh_directors(self):
         """Re-check who may use narrator mode and flashbacks (CM changes)."""
