@@ -494,6 +494,7 @@ class AOProtocol(asyncio.Protocol):
             if flash and flash['owner'] == self.client.char_id:
                 area.ulta_flash = None
                 area.ulta_flash_broadcast()
+                database.log_room('flashback.end', self.client, area)
             return
         if not self.client.ulta_can_direct():
             self.client.send_ooc("Only the area's CM can use flashbacks.")
@@ -504,6 +505,34 @@ class AOProtocol(asyncio.Protocol):
         area.ulta_flash = {'look': args[0], 'owner': self.client.char_id,
                            'hold': args[1] == '1'}
         area.ulta_flash_broadcast()
+        if area.ulta_flash != flash:
+            look = 'sepia' if args[0] == 's' else 'black and white'
+            database.log_room('flashback.start', self.client, area,
+                              message=look + (', held' if args[1] == '1' else ''))
+
+    # Scene tools by number, as in the narrator's char.ini
+    ULTA_TOOL_NAMES = {
+        1: 'clear', 2: 'dink', 3: 'save', 4: 'select', 7: 'menu open',
+        8: 'menu examine', 9: 'menu converse', 10: 'menu move', 11: 'menu present',
+        12: 'click examine', 13: 'click converse', 14: 'click move', 15: 'click present',
+        16: 'menu close', 17: 'pointer', 18: 'pointer select',
+        19: 'pointer select checked', 20: 'pointer choose'}
+
+    def _log_scene(self, token, charfx):
+        """Log the scene fade, scene tool and character fade of a message."""
+        area = self.client.area
+        if token.startswith('t'):
+            number = int(token[1:])
+            database.log_room('scene.tool', self.client, area,
+                              message=self.ULTA_TOOL_NAMES.get(number, f'tool {number}'))
+        elif token:
+            text = ('fade to ' if token[1] == 'o' else 'fade from ') + \
+                   ('black' if token[0] == 'b' else 'white')
+            database.log_room('scene.fade', self.client, area,
+                              message=text + (', held' if token.endswith('h') else ''))
+        if charfx in ('o', 'O', 'i'):
+            database.log_room('char.fade', self.client, area,
+                              message={'o': 'out', 'O': 'out, stays out', 'i': 'in'}[charfx])
 
     def net_cmd_ch(self, _):
         """Reset the client drop timeout (keepalive).
@@ -1067,6 +1096,11 @@ class AOProtocol(asyncio.Protocol):
                             str(other2_offset), other2_flip, order_real,
                             palette, narration, charfx]
 
+        # Narrated lines are logged under the narrator's name
+        log_name = showname
+        if narration != "-":
+            log_name = narration.split(';')[2] + ' (narrator)'
+
         if self.client.afk:
             self.client.server.client_manager.toggle_afk(self.client)
         if self.client.afktime:
@@ -1306,23 +1340,32 @@ class AOProtocol(asyncio.Protocol):
                         else:
                             send_args[3] = '../../background/AADetentionCenter/defensedesk'
 
+                    had_flash = self.client.area.ulta_flash
+                    had_fade = self.client.area.ulta_fade
                     self.client.area.ulta_scene_note_message(
                         send_args[8],
                         (tool_token if is_fx else ''),
                         charfx)
+                    if had_flash and not self.client.area.ulta_flash:
+                        database.log_room('flashback.end', self.client, self.client.area,
+                                          message='next speaker')
+                    if had_fade and not self.client.area.ulta_fade and not is_fx:
+                        database.log_room('scene.fade', self.client, self.client.area,
+                                          message='ended, next speaker')
+                    self._log_scene(tool_token if is_fx else '', charfx)
                     self.client.area.send_command('MS', *send_args)
                     self.server.area_manager.send_remote_command(target_area, 'MS', *send_args)
                     self.client.area.send_owner_command('MS', *owner_args)
                     self.client.area.set_next_msg_delay(len(msg))
                     self.client.area.last_speaker = self.client
                     if msg != '' and msg != ' ':
-                            database.log_ic(self.client, self.client.area, showname, msg)
+                            database.log_ic(self.client, self.client.area, log_name, msg)
         else:
             self.client.call.send_owner_command('MS', *owner_args)
             self.client.call.set_next_msg_delay(len(msg))
             self.client.call.last_speaker = self.client
             if msg != '' and msg != ' ':
-                database.log_ic(self.client, self.client.area, showname, msg)
+                database.log_ic(self.client, self.client.area, log_name, msg)
 
     def net_cmd_ct(self, args):
         """OOC Message
